@@ -1,5 +1,5 @@
 const express = require('express');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const { requireAuth } = require('../middleware/auth');
 const servicesModel = require('../models/services');
 const ordersModel = require('../models/orders');
