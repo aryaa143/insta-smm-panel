@@ -1,76 +1,158 @@
-<%- include('../partials/head', { title }) %>
+<%- include('../partials/head') %>
 <%- include('../partials/nav') %>
-<%- include('../partials/dashboard_shell_open', { active }) %>
+<%- include('../partials/dashboard_shell_open', { active: 'overview' }) %>
 
-  <h1 class="text-2xl font-extrabold mb-1">Hi <%= currentUser.name.split(' ')[0] %> 👋</h1>
-  <p class="text-gray-500 mb-6">Here's what's happening with your account.</p>
-
-  <%- include('../partials/flash') %>
-
-  <div class="grid sm:grid-cols-3 gap-4 mb-8">
-    <div class="bg-white border border-gray-100 rounded-xl p-5">
-      <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Wallet balance</p>
-      <p class="text-2xl font-extrabold"><%= site.currency %><%= currentUser.wallet_balance.toFixed(2) %></p>
-      <a href="/dashboard/wallet" class="text-xs text-brand-700 font-semibold hover:underline mt-2 inline-block">Add funds &rarr;</a>
+<div class="space-y-6 max-w-full overflow-x-hidden">
+  <!-- Header + Drawer Trigger -->
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button type="button" onclick="toggleMobileDrawer(true)" class="sm:hidden px-3 py-2 rounded-lg bg-white border border-gray-200 text-gray-700 text-sm font-semibold shadow-2xs shrink-0">☰</button>
+      <div class="min-w-0">
+        <h1 class="text-xl sm:text-2xl font-extrabold text-gray-900 truncate">
+          Hi <%= (typeof currentUser !== 'undefined' && currentUser && currentUser.username) ? currentUser.username : 'User' %> 👋
+        </h1>
+        <p class="text-xs sm:text-sm text-gray-500">InstaBoost Panel — Here's what's happening with your account.</p>
+      </div>
     </div>
-    <div class="bg-white border border-gray-100 rounded-xl p-5">
-      <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Recent orders</p>
-      <p class="text-2xl font-extrabold"><%= orders.length %></p>
-      <a href="/dashboard/orders" class="text-xs text-brand-700 font-semibold hover:underline mt-2 inline-block">View all &rarr;</a>
+    <a href="/dashboard/order/new" class="px-4 py-2 rounded-xl brand-gradient text-white text-xs sm:text-sm font-bold shadow-sm hover:opacity-95 transition shrink-0">
+      + Place a new order
+    </a>
+  </div>
+
+  <!-- Balance + Stats Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="bg-white border border-gray-100 rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3">
+      <div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Balance</div>
+        <div class="text-xl sm:text-2xl font-extrabold text-gray-900 mt-1">
+          <%= (typeof site !== 'undefined' && site && site.currency) ? site.currency : '₹' %><%= (typeof currentUser !== 'undefined' && currentUser && typeof currentUser.wallet_balance === 'number') ? currentUser.wallet_balance.toFixed(2) : '0.00' %>
+        </div>
+      </div>
+      <a href="/dashboard/wallet" class="px-3.5 py-2 rounded-xl brand-gradient text-white text-xs font-bold shadow-sm hover:opacity-95 transition shrink-0">
+        + Add funds
+      </a>
     </div>
-    <div class="bg-white border border-gray-100 rounded-xl p-5">
-      <p class="text-xs text-gray-500 uppercase tracking-wide mb-1">Place a new order</p>
-      <a href="/dashboard/order/new" class="inline-block mt-2 px-4 py-2 rounded-lg brand-gradient text-white text-sm font-semibold">New order</a>
+
+    <div class="bg-white border border-gray-100 rounded-2xl p-4 shadow-xs">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Orders</div>
+      <div class="text-xl sm:text-2xl font-extrabold text-gray-900 mt-1">
+        <%= (typeof stats !== 'undefined' && stats && typeof stats.totalOrders !== 'undefined') ? stats.totalOrders : ((typeof recentOrders !== 'undefined' && Array.isArray(recentOrders)) ? recentOrders.length : 0) %>
+      </div>
+      <a href="/dashboard/orders" class="inline-block text-xs font-semibold text-gray-600 hover:underline mt-1">View all →</a>
+    </div>
+
+    <div class="bg-white border border-gray-100 rounded-2xl p-4 shadow-xs">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Spent</div>
+      <div class="text-xl sm:text-2xl font-extrabold text-gray-900 mt-1">
+        <%= (typeof site !== 'undefined' && site && site.currency) ? site.currency : '₹' %><%= (typeof stats !== 'undefined' && stats && typeof stats.totalSpent === 'number') ? stats.totalSpent.toFixed(2) : '0.00' %>
+      </div>
+      <a href="/dashboard/wallet" class="inline-block text-xs font-semibold text-gray-600 hover:underline mt-1">Wallet history →</a>
     </div>
   </div>
 
-  <div class="grid lg:grid-cols-2 gap-6">
-    <div class="bg-white border border-gray-100 rounded-xl">
-      <div class="px-5 py-3 border-b border-gray-100 font-semibold text-sm">Recent orders</div>
-      <% if (orders.length === 0) { %>
-        <p class="p-5 text-sm text-gray-500">No orders yet. <a href="/dashboard/order/new" class="text-brand-700 underline">Place your first one</a>.</p>
-      <% } else { %>
-        <table class="w-full text-sm">
-          <tbody class="divide-y divide-gray-100">
-            <% orders.forEach(function(o) { %>
-              <tr>
-                <td class="px-5 py-3"><%= o.service_name %></td>
-                <td class="px-5 py-3 text-gray-500">x<%= o.quantity %></td>
-                <td class="px-5 py-3">
-                  <span class="px-2 py-0.5 rounded-full text-xs font-semibold
-                    <%= o.status === 'completed' ? 'bg-green-100 text-green-700' :
-                        (o.status === 'failed' || o.status === 'canceled') ? 'bg-red-100 text-red-700' :
-                        'bg-amber-100 text-amber-700' %>">
-                    <%= o.status %>
-                  </span>
-                </td>
-              </tr>
-            <% }); %>
-          </tbody>
-        </table>
-      <% } %>
-    </div>
+  <!-- 4 Quick Action Tiles -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <a href="/dashboard/profile" class="bg-white border border-gray-100 rounded-2xl p-3.5 text-center shadow-xs hover:border-gray-200 transition">
+      <div class="text-sm font-bold text-gray-900">Account</div>
+      <div class="text-xs text-gray-500 mt-0.5">Profile &amp; settings</div>
+    </a>
+    <a href="/dashboard/orders" class="bg-white border border-gray-100 rounded-2xl p-3.5 text-center shadow-xs hover:border-gray-200 transition">
+      <div class="text-sm font-bold text-gray-900">History</div>
+      <div class="text-xs text-gray-500 mt-0.5">Order status</div>
+    </a>
+    <a href="https://wa.me/919171547602?text=Hello%20InstaBoost%20Panel%20Support%2C%20I%20need%20help." target="_blank" rel="noopener noreferrer" class="bg-white border border-gray-100 rounded-2xl p-3.5 text-center shadow-xs hover:border-gray-200 transition">
+      <div class="text-sm font-bold text-gray-900">Support</div>
+      <div class="text-xs text-gray-500 mt-0.5">WhatsApp chat</div>
+    </a>
+    <a href="/dashboard/wallet" class="bg-white border border-gray-100 rounded-2xl p-3.5 text-center shadow-xs hover:border-gray-200 transition">
+      <div class="text-sm font-bold text-gray-900">Refunds &amp; Funds</div>
+      <div class="text-xs text-gray-500 mt-0.5">Wallet &amp; top-up</div>
+    </a>
+  </div>
 
-    <div class="bg-white border border-gray-100 rounded-xl">
-      <div class="px-5 py-3 border-b border-gray-100 font-semibold text-sm">Recent wallet activity</div>
-      <% if (transactions.length === 0) { %>
-        <p class="p-5 text-sm text-gray-500">No wallet activity yet.</p>
-      <% } else { %>
-        <table class="w-full text-sm">
-          <tbody class="divide-y divide-gray-100">
-            <% transactions.forEach(function(t) { %>
-              <tr>
-                <td class="px-5 py-3 capitalize"><%= t.type %></td>
-                <td class="px-5 py-3 font-semibold <%= t.amount >= 0 ? 'text-green-600' : 'text-gray-700' %>">
-                  <%= t.amount >= 0 ? '+' : '' %><%= site.currency %><%= t.amount.toFixed(2) %>
-                </td>
-              </tr>
-            <% }); %>
-          </tbody>
-        </table>
-      <% } %>
+  <!-- Platform Shortcuts -->
+  <div class="bg-white border border-gray-100 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="text-sm sm:text-base font-extrabold text-gray-900">Quick order by platform</h2>
+      <a href="/dashboard/order/new" class="text-xs font-bold text-gray-700 hover:underline">Open order form →</a>
+    </div>
+    <div class="flex items-center gap-2 overflow-x-auto pb-1">
+      <a href="/dashboard/order/new" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold brand-gradient text-white shadow-sm shrink-0">All Services</a>
+      <a href="/dashboard/order/new?platform=instagram" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gray-50 border border-gray-200 text-gray-700 hover:bg-gray-100 shrink-0">Instagram</a>
+      <a href="/dashboard/order/new?platform=youtube" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gray-50 border border-gray-200 text-gray-700 hover:bg-gray-100 shrink-0">YouTube</a>
+      <a href="/dashboard/order/new?platform=facebook" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gray-50 border border-gray-200 text-gray-700 hover:bg-gray-100 shrink-0">Facebook</a>
     </div>
   </div>
+
+  <!-- Recent Orders -->
+  <div class="bg-white border border-gray-100 rounded-2xl p-4 sm:p-6 shadow-xs space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="text-base font-extrabold text-gray-900">Recent orders</h2>
+      <a href="/dashboard/orders" class="text-xs font-semibold text-gray-600 hover:underline">See all</a>
+    </div>
+    <% if (typeof recentOrders !== 'undefined' && Array.isArray(recentOrders) && recentOrders.length) { %>
+      <div class="divide-y divide-gray-100">
+        <% recentOrders.slice(0, 5).forEach(function(o) { %>
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-gray-900 truncate"><%= o.service_name || ('Order #' + o.id) %></div>
+              <div class="text-xs text-gray-500">Qty: <%= o.quantity %> • <%= (typeof site !== 'undefined' && site && site.currency) ? site.currency : '₹' %><%= Number(o.charge || 0).toFixed(2) %></div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 shrink-0"><%= o.status || 'pending' %></span>
+          </div>
+        <% }); %>
+      </div>
+    <% } else { %>
+      <p class="text-sm text-gray-500">No recent orders yet. <a href="/dashboard/order/new" class="font-semibold underline">Place your first order</a>.</p>
+    <% } %>
+  </div>
+
+  <!-- Why Choose Us -->
+  <div class="bg-white border border-gray-100 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
+    <h2 class="text-base sm:text-lg font-extrabold text-gray-900">Why choose us</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div class="rounded-xl bg-gray-50 p-4 border border-gray-100">
+        <div class="font-bold text-sm text-gray-900">Fast start</div>
+        <div class="text-xs text-gray-500 mt-1">Instant order processing</div>
+      </div>
+      <div class="rounded-xl bg-gray-50 p-4 border border-gray-100">
+        <div class="font-bold text-sm text-gray-900">Secure</div>
+        <div class="text-xs text-gray-500 mt-1">Safe &amp; protected orders</div>
+      </div>
+      <div class="rounded-xl bg-gray-50 p-4 border border-gray-100">
+        <div class="font-bold text-sm text-gray-900">Support</div>
+        <div class="text-xs text-gray-500 mt-1">WhatsApp support available</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- How To Order -->
+  <div class="bg-white border border-gray-100 rounded-2xl p-4 sm:p-6 shadow-xs space-y-3">
+    <h2 class="text-base sm:text-lg font-extrabold text-gray-900">How to order</h2>
+    <div class="space-y-2.5 text-sm">
+      <div class="p-3 rounded-xl bg-gray-50 border border-gray-100">
+        <div class="font-bold text-gray-900">1. Add funds</div>
+        <div class="text-xs text-gray-500 mt-0.5">Top up your wallet balance easily.</div>
+      </div>
+      <div class="p-3 rounded-xl bg-gray-50 border border-gray-100">
+        <div class="font-bold text-gray-900">2. Choose a service</div>
+        <div class="text-xs text-gray-500 mt-0.5">Pick your platform, search service, and check min/max.</div>
+      </div>
+      <div class="p-3 rounded-xl bg-gray-50 border border-gray-100">
+        <div class="font-bold text-gray-900">3. Paste your link &amp; place order</div>
+        <div class="text-xs text-gray-500 mt-0.5">Enter link &amp; quantity, check charge, and submit.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Announcement -->
+  <div class="bg-white border border-gray-100 rounded-2xl p-4 sm:p-6 shadow-xs space-y-2">
+    <h2 class="text-base sm:text-lg font-extrabold text-gray-900">Announcement</h2>
+    <p class="text-xs sm:text-sm text-gray-600 leading-relaxed">
+      Welcome to <strong>InstaBoost Panel</strong>! Check live service rates and min/max quantities before placing an order, and message us anytime on WhatsApp (<span class="font-semibold">+91 9171547602</span>) for help.
+    </p>
+  </div>
+</div>
 
 <%- include('../partials/dashboard_shell_close') %>
 <%- include('../partials/footer') %>

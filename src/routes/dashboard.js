@@ -1,5 +1,5 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
+const bcrypt = require('bcrypt');
 const { requireAuth } = require('../middleware/auth');
 const servicesModel = require('../models/services');
 const ordersModel = require('../models/orders');
@@ -35,7 +35,7 @@ router.get('/order/new', async (req, res) => {
   // Group active services by category_name for the dropdown
   const grouped = {};
   for (const s of services) {
-    const cat = s.category_name || 'Other';
+    const cat = s.category_name || 'other';
     if (!grouped[cat]) grouped[cat] = [];
     grouped[cat].push(s);
   }
@@ -55,7 +55,7 @@ router.post('/order/new', async (req, res) => {
   const services = await servicesModel.listActiveWithCategory();
   const grouped = {};
   for (const s of services) {
-    const cat = s.category_name || 'Other';
+    const cat = s.category_name || 'other';
     if (!grouped[cat]) grouped[cat] = [];
     grouped[cat].push(s);
   }
@@ -69,6 +69,7 @@ router.post('/order/new', async (req, res) => {
       errors: [{ msg }],
     });
   };
+
   if (!Number.isInteger(serviceId) || serviceId <= 0) {
     return renderError('Please select a service first.');
   }
@@ -89,9 +90,11 @@ router.post('/order/new', async (req, res) => {
     );
   }
 
-  const charge = calcCharge(service, quantity);if (!charge || charge <= 0) {
-  return renderError('Order charge is too low for this quantity.');
-  } 
+  const charge = calcCharge(service, quantity);
+  if (!charge || charge <= 0) {
+    return renderError('Order charge is too low for this quantity.');
+  }
+
   const user = await usersModel.findById(req.session.userId);
   if (!user || user.wallet_balance < charge) {
     return renderError(
@@ -123,14 +126,14 @@ router.post('/order/new', async (req, res) => {
 
   if (providerApi.isConfigured() && service.provider_service_id) {
     try {
-      const providerOrderId = await providerApi.createOrder({
-        service: service.provider_service_id,
+      const providerOrderId = await providerApi.addOrder({
+        serviceId: service.provider_service_id,
         link,
         quantity,
       });
       if (!providerOrderId) {
-  throw new Error('Provider did not return an order ID.');
-}
+        throw new Error('Provider did not return an order ID.');
+      }
       await ordersModel.setProviderOrderId(order.id, providerOrderId, 'processing');
     } catch (err) {
       await usersModel.adjustBalance(
@@ -239,7 +242,7 @@ router.post('/wallet/fund-request', async (req, res) => {
     return res.redirect('/dashboard/wallet');
   }
 
-await fundRequestsModel.create({
+  await fundRequestsModel.create({
     userId: req.session.userId,
     amount,
     method,
@@ -267,7 +270,6 @@ router.post('/profile/password', async (req, res) => {
       errors: [{ msg: 'Current password is incorrect.' }],
     });
   }
-
   if (!newPassword || newPassword.length < 8 || newPassword !== confirmPassword) {
     return res.status(400).render('dashboard/profile', {
       title: 'Profile',
@@ -280,7 +282,6 @@ router.post('/profile/password', async (req, res) => {
     bcrypt.hashSync(newPassword, 10),
     req.session.userId,
   ]);
-
   req.session.flash = { type: 'success', message: 'Password updated successfully.' };
   res.redirect('/dashboard/profile');
 });
