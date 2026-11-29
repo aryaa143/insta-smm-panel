@@ -2,17 +2,33 @@
 <%- include('../partials/nav') %>
 <%- include('../partials/dashboard_shell_open', { active: 'new-order' }) %>
 
-<div class="space-y-6">
+<%
+  const hasGrouped = (typeof grouped !== 'undefined' && grouped && typeof grouped === 'object');
+  const categories = hasGrouped ? Object.keys(grouped) : [];
+  const flatServices = [];
+  if (hasGrouped) {
+    categories.forEach(function (cat) {
+      const list = Array.isArray(grouped[cat]) ? grouped[cat] : [];
+      list.forEach(function (s) {
+        flatServices.push(Object.assign({}, s, { _cat: cat }));
+      });
+    });
+  }
+  const currencySymbol = (typeof site !== 'undefined' && site && site.currency) ? site.currency : '₹';
+  const preselectId = (typeof preselect !== 'undefined' && preselect) ? Number(preselect) : null;
+%>
+
+<div class="space-y-6 max-w-full overflow-x-hidden">
   <!-- Top Mobile Menu + Title Bar -->
-  <div class="flex items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5">
-      <button type="button" onclick="toggleMobileDrawer(true)" class="sm:hidden px-3 py-2 rounded-lg bg-white border border-gray-200 text-gray-700 text-sm font-semibold shadow-2xs">☰</button>
-      <div>
-        <h1 class="text-xl sm:text-2xl font-extrabold text-gray-900">Place a new order</h1>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button type="button" onclick="toggleMobileDrawer(true)" class="sm:hidden px-3 py-2 rounded-lg bg-white border border-gray-200 text-gray-700 text-sm font-semibold shadow-2xs shrink-0">☰</button>
+      <div class="min-w-0">
+        <h1 class="text-xl sm:text-2xl font-extrabold text-gray-900 truncate">Place a new order</h1>
         <p class="text-xs sm:text-sm text-gray-500">InstaBoost Panel — Fast &amp; reliable social media growth</p>
       </div>
     </div>
-    <a href="/dashboard/wallet" class="px-3.5 py-2 rounded-lg brand-gradient text-white text-xs sm:text-sm font-semibold shadow-sm hover:opacity-95 transition">+ Add funds</a>
+    <a href="/dashboard/wallet" class="px-3.5 py-2 rounded-lg brand-gradient text-white text-xs sm:text-sm font-semibold shadow-sm hover:opacity-95 transition shrink-0">+ Add funds</a>
   </div>
 
   <!-- Quick Action Tiles -->
@@ -25,7 +41,7 @@
       <div class="text-sm font-bold text-gray-800">History</div>
       <div class="text-xs text-gray-500 mt-0.5">Track all orders</div>
     </a>
-    <a href="https://wa.me/919171547602?text=Hello%20InstaBoost%20Panel%20Support%2C%20I%20need%20support." target="_blank" rel="noopener noreferrer" class="bg-white border border-gray-100 rounded-xl p-3.5 text-center shadow-2xs hover:border-gray-200 transition">
+    <a href="https://wa.me/919171547602?text=Hello%20InstaBoost%20Panel%20Support%2C%20I%20need%20help%20with%20my%20order." target="_blank" rel="noopener noreferrer" class="bg-white border border-gray-100 rounded-xl p-3.5 text-center shadow-2xs hover:border-gray-200 transition">
       <div class="text-sm font-bold text-gray-800">Support</div>
       <div class="text-xs text-gray-500 mt-0.5">WhatsApp help</div>
     </a>
@@ -45,7 +61,15 @@
 
   <!-- Order Form Card -->
   <div class="bg-white border border-gray-100 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
-    <% if (typeof services !== 'undefined' && Array.isArray(services) && services.length) { %>
+    <% if (typeof errors !== 'undefined' && Array.isArray(errors) && errors.length) { %>
+      <div class="rounded-xl bg-red-50 border border-red-200 text-red-700 px-4 py-3 text-xs sm:text-sm space-y-1">
+        <% errors.forEach(function (err) { %>
+          <div><%= err.msg || err %></div>
+        <% }); %>
+      </div>
+    <% } %>
+
+    <% if (flatServices.length > 0) { %>
       <div>
         <label for="serviceSearch" class="block text-xs font-semibold text-gray-600 mb-1.5">Search for a service</label>
         <input id="serviceSearch" type="text" placeholder="Search for a service..." class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300">
@@ -55,17 +79,29 @@
         <div>
           <label for="serviceId" class="block text-xs font-semibold text-gray-600 mb-1.5">Services</label>
           <select id="serviceId" name="service_id" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pink-300">
-            <% services.forEach(function(s) {
-                 const textLower = String(s.name || '').toLowerCase();
-                 const plat = textLower.includes('youtube') ? 'youtube' : (textLower.includes('facebook') || textLower.includes('fb') ? 'facebook' : 'instagram');
+            <% categories.forEach(function (cat) {
+                 const items = Array.isArray(grouped[cat]) ? grouped[cat] : [];
+                 if (!items.length) return;
             %>
-              <option value="<%= s.id %>"
-                      data-platform="<%= plat %>"
-                      data-rate="<%= s.rate %>"
-                      data-min="<%= s.min_qty || s.min || 10 %>"
-                      data-max="<%= s.max_qty || s.max || 100000 %>">
-                #<%= s.id %> - <%= s.name %> (<%= (typeof site !== 'undefined' && site && site.currency) ? site.currency : '₹' %><%= s.rate %>)
-              </option>
+              <optgroup label="<%= cat %>">
+                <% items.forEach(function (s) {
+                     const combinedText = (String(cat || '') + ' ' + String(s.name || '')).toLowerCase();
+                     const plat = combinedText.includes('youtube') ? 'youtube' : ((combinedText.includes('facebook') || combinedText.includes('fb')) ? 'facebook' : 'instagram');
+                     const rateVal = (typeof s.rate_per_1000 !== 'undefined' && s.rate_per_1000 !== null) ? s.rate_per_1000 : (s.rate || 0);
+                     const minVal = (typeof s.min_quantity !== 'undefined' && s.min_quantity !== null) ? s.min_quantity : (s.min_qty || 10);
+                     const maxVal = (typeof s.max_quantity !== 'undefined' && s.max_quantity !== null) ? s.max_quantity : (s.max_qty || 100000);
+                     const isSelected = (preselectId && Number(s.id) === preselectId);
+                %>
+                  <option value="<%= s.id %>"
+                          data-platform="<%= plat %>"
+                          data-rate="<%= rateVal %>"
+                          data-min="<%= minVal %>"
+                          data-max="<%= maxVal %>"
+                          <%= isSelected ? 'selected' : '' %>>
+                    #<%= s.id %> - <%= s.name %> &mdash; <%= currencySymbol %><%= Number(rateVal).toFixed(2) %>/1000
+                  </option>
+                <% }); %>
+              </optgroup>
             <% }); %>
           </select>
         </div>
@@ -85,7 +121,7 @@
 
         <div class="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3 border border-gray-100">
           <span class="text-sm text-gray-600 font-medium">Estimated charge</span>
-          <span class="text-lg font-extrabold text-gray-900" id="charge-preview"><%= (typeof site !== 'undefined' && site && site.currency) ? site.currency : '₹' %>0.00</span>
+          <span class="text-lg font-extrabold text-gray-900" id="charge-preview"><%= currencySymbol %>0.00</span>
         </div>
 
         <button type="submit" class="w-full py-3 rounded-xl brand-gradient text-white font-bold text-sm shadow-sm hover:opacity-95 transition">Place Order</button>
@@ -150,7 +186,7 @@
     var hint = document.getElementById('minmax-hint');
     var searchInput = document.getElementById('serviceSearch');
     var pills = document.querySelectorAll('.platform-pill');
-    var currency = "<%- (typeof site !== 'undefined' && site && site.currency) ? site.currency : '₹' %>";
+    var currency = "<%- currencySymbol %>";
     var activePlatform = 'all';
 
     if (!select || !qty || !preview) return;
@@ -194,7 +230,15 @@
         }
       });
       if (select.options.length > 0) {
-        select.selectedIndex = 0;
+        var foundPre = false;
+        for (var i = 0; i < select.options.length; i++) {
+          if (select.options[i].hasAttribute('selected')) {
+            select.selectedIndex = i;
+            foundPre = true;
+            break;
+          }
+        }
+        if (!foundPre) select.selectedIndex = 0;
       }
       refreshHintAndCharge();
     }
@@ -216,7 +260,7 @@
     select.addEventListener('change', refreshHintAndCharge);
     qty.addEventListener('input', refreshHintAndCharge);
 
-    refreshHintAndCharge();
+    applyFilters();
   })();
 </script>
 
