@@ -4,6 +4,8 @@ const { body, validationResult } = require('express-validator');
 const rateLimit = require('express-rate-limit');
 const usersModel = require('../models/users');
 const { redirectIfAuthed } = require('../middleware/auth');
+const { OAuth2Client } = require('google-auth-library');
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const router = express.Router();
 
@@ -88,7 +90,56 @@ router.post('/login', redirectIfAuthed, authLimiter, async (req, res) => {
   delete req.session.returnTo;
   res.redirect(dest);
 });
+router.post('/google', async (req, res) => {
+  try {
+    const { credential } = req.body;
+    if (!credential) {
+      return res.status(400).json({ error: 'Missing Google credential token.' });
+    }
 
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+    const email = payload && payload.email ? payload.email.toLowerCase().trim() : null;
+    const googleId = payload ? payload.sub : null;
+    const name = (payload && (payload.name || payload.given_name)) || (email ? email.split('@')[0] : 'User');
+    const avatarUrl = payload && payload.picture ? payload.picture : null;
+
+    if (!email || !googleId) {
+      return res.status(400).json({ error: 'Unable to verify Google account details.' });
+    }
+
+    let user = await usersModel.findByEmail(email);
+
+    if (!user) {
+      user = await usersModel.create({
+        name,
+        email,
+        passwordHash: null,
+        googleId,
+        avatarUrl,
+      });
+    } else if (typeof usersModel.linkGoogleAccount === 'function') {
+      user = await usersModel.linkGoogleAccount(user.id, { googleId, avatarUrl });
+    }
+
+    if (user && user.status === 'banned') {
+      return res.status(403).json({ error: 'This account has been suspended. Contact support.' });
+    }
+
+    req.session.userId = user.id;
+    const dest = req.session.returnTo || (user.role === 'admin' ? '/admin' : '/dashboard');
+    delete req.session.returnTo;
+
+    return res.json({ success: true, redirectTo: dest });
+  } catch (err) {
+    console.error('Google auth error:', err);
+    return res.status(401).json({ error: 'Google sign-in verification failed.' });
+  }
+});
 // Forgot Password Page (GET)
 router.get('/forgot-password', (req, res) => {
  res.render('public/forget-password', { title: 'Forgot Password' }); 

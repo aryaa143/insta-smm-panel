@@ -13,12 +13,12 @@ const findById = async (id) => {
   return res.rows[0] || null;
 };
 
-const create = async ({ name, email, passwordHash }) => {
+const create = async ({ name, email, passwordHash = null, googleId = null, avatarUrl = null }) => {
   const res = await db.query(
-    `INSERT INTO users (name, email, password_hash)
-     VALUES ($1, $2, $3)
+    `INSERT INTO users (name, email, password_hash, google_id, avatar_url)
+     VALUES ($1, $2, $3, $4, $5)
      RETURNING *`,
-    [name, String(email).toLowerCase().trim(), passwordHash]
+    [name, String(email).toLowerCase().trim(), passwordHash || null, googleId || null, avatarUrl || null]
   );
   return res.rows[0];
 };
@@ -37,9 +37,6 @@ const countAll = async () => {
   return res.rows[0] ? res.rows[0].n : 0;
 };
 
-// Adjusts a user's wallet balance atomically and records a transaction row.
-// amount: positive to credit, negative to debit. Throws if a debit would
-// take the balance below zero.
 const adjustBalance = async (userId, amount, type, note = '') => {
   const client = await db.connect();
   try {
@@ -77,4 +74,25 @@ const adjustBalance = async (userId, amount, type, note = '') => {
   }
 };
 
-module.exports = { findByEmail, findById, create, listAll, setStatus, countAll, adjustBalance };
+const linkGoogleAccount = async (userId, { googleId, avatarUrl }) => {
+  const res = await db.query(
+    `UPDATE users
+     SET google_id = COALESCE(google_id, $2),
+         avatar_url = COALESCE($3, avatar_url)
+     WHERE id = $1
+     RETURNING *`,
+    [userId, googleId || null, avatarUrl || null]
+  );
+  return res.rows[0];
+};
+
+module.exports = {
+  findByEmail,
+  findById,
+  create,
+  listAll,
+  setStatus,
+  countAll,
+  adjustBalance,
+  linkGoogleAccount,
+};

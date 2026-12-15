@@ -27,7 +27,15 @@
       </div>
       <button class="w-full py-2.5 rounded-lg brand-gradient text-white font-semibold hover:opacity-90">Log in</button>
     </form>
-
+<div class="mt-5">
+  <div class="relative flex items-center justify-center my-4">
+    <div class="border-t border-gray-200 w-full"></div>
+    <span class="bg-white px-3 text-xs text-gray-400 uppercase">or</span>
+    <div class="border-t border-gray-200 w-full"></div>
+  </div>
+  <div id="googleBtnContainer" class="flex justify-center"></div>
+  <p id="googleAuthError" class="mt-2 text-center text-xs text-red-600 hidden"></p>
+</div>
     <p class="text-sm text-gray-500 mt-6 text-center">
       <div class="text-right mt-2">
   <a href="/forgot-password" class="text-xs text-primary hover:underline">Forgot password?</a>
@@ -38,3 +46,68 @@
 </main>
 
 <%- include('../partials/footer') %>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+  window.addEventListener('DOMContentLoaded', function () {
+    const clientId = '565868960848-ivm30hgq09ovnjpsjj4kiog979oqnika.apps.googleusercontent.com';
+    const errorEl = document.getElementById('googleAuthError');
+    const containerEl = document.getElementById('googleBtnContainer');
+
+    function showGoogleError(msg) {
+      if (!errorEl) return;
+      errorEl.textContent = msg || 'Google sign-in failed. Please try again.';
+      errorEl.classList.remove('hidden');
+    }
+
+    async function handleGoogleCredentialResponse(response) {
+      if (!response || !response.credential) {
+        showGoogleError('No Google credential received.');
+        return;
+      }
+
+      if (errorEl) errorEl.classList.add('hidden');
+
+      try {
+        const res = await fetch('/google', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ credential: response.credential })
+        });
+
+        const data = await res.json();
+        if (res.ok && data && data.success) {
+          window.location.href = data.redirectTo || '/dashboard';
+        } else {
+          showGoogleError((data && data.error) || 'Google login failed.');
+        }
+      } catch (err) {
+        console.error('Google login request error:', err);
+        showGoogleError('Network error during Google sign-in.');
+      }
+    }
+
+    let attempts = 0;
+    const timer = setInterval(function () {
+      attempts++;
+      if (window.google && window.google.accounts && window.google.accounts.id) {
+        clearInterval(timer);
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: handleGoogleCredentialResponse
+        });
+        if (containerEl) {
+          window.google.accounts.id.renderButton(containerEl, {
+            theme: 'outline',
+            size: 'large',
+            text: 'signin_with',
+            shape: 'rectangular',
+            width: 320
+          });
+        }
+      } else if (attempts > 40) {
+        clearInterval(timer);
+        showGoogleError('Unable to load Google Sign-In. Please refresh the page.');
+      }
+    }, 100);
+  });
+</script>
