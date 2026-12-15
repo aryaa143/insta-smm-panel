@@ -16,6 +16,7 @@ app.set('views', path.join(__dirname, 'views'));
 app.use(
   helmet({
     contentSecurityPolicy: false, // keeps the Tailwind CDN + inline chart scripts simple
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   })
 );
 
