@@ -132,32 +132,42 @@ const upsertFromProvider = async (providerService, markup) => {
       category = insCat.rows[0];
     }
 
-    const providerRate = parseFloat(providerService.rate) || 0;
-    const ourRate = Math.round(providerRate * markup * 100) / 100;
+     const usdToInr = parseFloat(process.env.USD_TO_INR) || 85;
+const rawProviderRate = parseFloat(providerService.rate) || 0;
+const providerRate = Math.round(rawProviderRate * usdToInr * 10000) / 10000;
+const calculatedOurRate = Math.round(providerRate * (parseFloat(markup) || 1) * 100) / 100;
 
-    if (existing) {
-      await client.query(
-        `UPDATE services
-         SET name = $1,
-             description = $2,
-             provider_rate_per_1000 = $3,
-             min_quantity = $4,
-             max_quantity = $5,
-             category_id = $6
-         WHERE id = $7`,
-        [
-          providerService.name,
-          providerService.type || '',
-          providerRate,
-          parseInt(providerService.min, 10) || 1,
-          parseInt(providerService.max, 10) || 10000,
-          category.id,
-          existing.id,
-        ]
-      );
-      await client.query('COMMIT');
-      return { updated: true, id: existing.id };
-    }
+if (existing) {
+  const prevProviderRate = parseFloat(existing.provider_rate_per_1000) || 0;
+  const prevSellRate = parseFloat(existing.rate_per_1000) || 0;
+  const nextSellRate = providerRate > prevProviderRate
+    ? Math.max(prevSellRate, calculatedOurRate)
+    : prevSellRate;
+
+  await client.query(
+    `UPDATE services
+     SET name = $1,
+         description = $2,
+         rate_per_1000 = $3,
+         provider_rate_per_1000 = $4,
+         min_quantity = $5,
+         max_quantity = $6,
+         category_id = $7
+     WHERE id = $8`,
+    [
+      providerService.name,
+      providerService.type || '',
+      nextSellRate,
+      providerRate,
+      parseInt(providerService.min, 10) || 1,
+      parseInt(providerService.max, 10) || 10000,
+      category.id,
+      existing.id,
+    ]
+  );
+  await client.query('COMMIT');
+  return { updated: true, id: existing.id };
+}
 
     const insSvc = await client.query(
       `INSERT INTO services
