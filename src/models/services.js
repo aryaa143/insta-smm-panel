@@ -179,7 +179,7 @@ if (existing) {
         String(providerService.service),
         providerService.name,
         providerService.type || '',
-        ourRate,
+        calculatedOurRate,
         providerRate,
         parseInt(providerService.min, 10) || 1,
         parseInt(providerService.max, 10) || 10000,
