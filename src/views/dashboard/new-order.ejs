@@ -77,6 +77,18 @@
 
       <form action="/dashboard/order/new" method="POST" class="space-y-4">
         <div>
+          <div>
+  <label for="categorySelect" class="block text-xs font-semibold text-gray-600 mb-1.5">Category</label>
+  <select id="categorySelect" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-pink-500">
+    <option value="all">All Categories</option>
+    <% categories.forEach(function (cat) {
+         const items = Array.isArray(grouped[cat]) ? grouped[cat] : [];
+         if (!items.length) return;
+    %>
+      <option value="<%= cat %>"><%= cat %></option>
+    <% }); %>
+  </select>
+</div>
           <label for="serviceId" class="block text-xs font-semibold text-gray-600 mb-1.5">Services</label>
           <select id="serviceId" name="service_id" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pink-300">
             <% categories.forEach(function (cat) {
@@ -94,6 +106,7 @@
                 %>
                   <option value="<%= s.id %>"
   data-platform="<%= plat %>"
+  data-category="<%= cat %>"
   data-rate="<%= rateVal %>"
   data-min="<%= minVal %>"
   data-max="<%= maxVal %>"
@@ -190,6 +203,7 @@
     var qty = document.getElementById('quantity');
     var preview = document.getElementById('charge-preview');
     var hint = document.getElementById('minmax-hint');
+    var categorySelect = document.getElementById('categorySelect');
     var descBox = document.getElementById('serviceDescBox');
     var searchInput = document.getElementById('serviceSearch');
     var pills = document.querySelectorAll('.platform-pill');
@@ -237,11 +251,14 @@
     function applyFilters() {
       var qText = searchInput ? searchInput.value.trim().toLowerCase() : '';
       select.innerHTML = '';
+      var selectedCategory = categorySelect ? categorySelect.value : 'all';
       allOptions.forEach(function (opt) {
         var plat = opt.dataset.platform || 'instagram';
+        var cat = opt.dataset.category || 'Other';
         var matchesPlat = activePlatform === 'all' || plat === activePlatform;
         var matchesText = !qText || opt.text.toLowerCase().indexOf(qText) !== -1;
-        if (matchesPlat && matchesText) {
+        var matchesCategory = selectedCategory === 'all' || cat === selectedCategory;
+        if (matchesPlat && matchesText && matchesCategory) {
           select.appendChild(opt);
         }
       });
@@ -273,6 +290,9 @@
     if (searchInput) {
       searchInput.addEventListener('input', applyFilters);
     }
+    if (categorySelect) {
+        categorySelect.addEventListener('change', applyFilters);
+      }
     select.addEventListener('change', refreshHintAndCharge);
     qty.addEventListener('input', refreshHintAndCharge);
 
