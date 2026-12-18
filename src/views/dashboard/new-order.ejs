@@ -93,19 +93,25 @@
                      const isSelected = (preselectId && Number(s.id) === preselectId);
                 %>
                   <option value="<%= s.id %>"
-                          data-platform="<%= plat %>"
-                          data-rate="<%= rateVal %>"
-                          data-min="<%= minVal %>"
-                          data-max="<%= maxVal %>"
-                          <%= isSelected ? 'selected' : '' %>>
-                    #<%= s.id %> - <%= s.name %> &mdash; <%= currencySymbol %><%= Number(rateVal).toFixed(2) %>/1000
-                  </option>
+  data-platform="<%= plat %>"
+  data-rate="<%= rateVal %>"
+  data-min="<%= minVal %>"
+  data-max="<%= maxVal %>"
+  data-desc="<%= encodeURIComponent(String(s.description || '')) %>"
+  <%= isSelected ? 'selected' : '' %>>
+  #<%= s.id %> &mdash; <%= s.name %> &mdash; <%= currencySymbol %><%= Number(rateVal).toFixed(2) %>
+</option>
                 <% }); %>
               </optgroup>
             <% }); %>
           </select>
         </div>
-
+        <div class="rounded-xl bg-gray-50 border border-gray-200 px-4 py-3">
+  <div class="text-xs font-semibold text-gray-600 mb-1">Service Description</div>
+  <div id="serviceDescBox" class="text-xs sm:text-sm text-gray-700 whitespace-pre-line">
+    Select a service to view details.
+  </div>
+</div>
         <div>
           <label for="link" class="block text-xs font-semibold text-gray-600 mb-1.5">Link</label>
           <input id="link" name="link" type="url" required placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300">
@@ -184,6 +190,7 @@
     var qty = document.getElementById('quantity');
     var preview = document.getElementById('charge-preview');
     var hint = document.getElementById('minmax-hint');
+    var descBox = document.getElementById('serviceDescBox');
     var searchInput = document.getElementById('serviceSearch');
     var pills = document.querySelectorAll('.platform-pill');
     var currency = "<%- currencySymbol %>";
@@ -199,7 +206,8 @@
       return {
         rate: parseFloat(opt.dataset.rate) || 0,
         min: parseInt(opt.dataset.min, 10) || 1,
-        max: parseInt(opt.dataset.max, 10) || 1000000
+        max: parseInt(opt.dataset.max, 10) || 1000000,
+        desc: opt.dataset.desc ? decodeURIComponent(opt.dataset.desc) : ''
       };
     }
 
@@ -208,8 +216,16 @@
       if (!c) {
         if (hint) hint.textContent = 'No matching service';
         preview.textContent = currency + '0.00';
+        if (descBox) descBox.textContent = 'Select a service to view details.';
         return;
       }
+      if (descBox) {
+      if (c.desc && c.desc.trim()) {
+        descBox.textContent = c.desc.trim();
+      } else {
+        descBox.textContent = 'Standard SMM service. Enter a valid link and quantity (' + c.min + ' to ' + c.max + ').';
+      }
+    }
       if (hint) hint.textContent = 'Min ' + c.min + ' / Max ' + c.max;
       qty.min = c.min;
       qty.max = c.max;
