@@ -195,7 +195,123 @@ if (existing) {
     client.release();
   }
 };
+const upsertBatchFromProvider = async (providerServices, markup) => {
+  if (!Array.isArray(providerServices) || providerServices.length === 0) {
+    return { inserted: 0, updated: 0 };
+  }
 
+  const usdToInr = parseFloat(process.env.USD_TO_INR) || 85;
+  const parsedMarkup = parseFloat(markup) || 1;
+  const client = await db.connect();
+
+  let inserted = 0;
+  let updated = 0;
+
+  try {
+    await client.query('BEGIN');
+
+    const catRes = await client.query('SELECT id, name, sort_order FROM categories');
+    const categoryMap = new Map();
+    let maxSortOrder = 0;
+
+    for (const row of catRes.rows) {
+      categoryMap.set(String(row.name).toLowerCase(), row);
+      if (Number(row.sort_order) > maxSortOrder) {
+        maxSortOrder = Number(row.sort_order);
+      }
+    }
+
+    const svcRes = await client.query(
+      'SELECT id, provider_service_id, rate_per_1000, provider_rate_per_1000 FROM services'
+    );
+    const existingMap = new Map();
+    for (const row of svcRes.rows) {
+      existingMap.set(String(row.provider_service_id), row);
+    }
+
+    // Pehle nayi categories create kar lo
+    for (const ps of providerServices) {
+      const catName = ps.category || 'other';
+      const key = String(catName).toLowerCase();
+      if (!categoryMap.has(key)) {
+        maxSortOrder += 1;
+        const insCat = await client.query(
+          'INSERT INTO categories (name, sort_order) VALUES ($1, $2) RETURNING id, name, sort_order',
+          [catName, maxSortOrder]
+        );
+        categoryMap.set(key, insCat.rows[0]);
+      }
+    }
+
+    // Ab chunks (100 services per batch) mein update / insert karo
+    const CHUNK_SIZE = 100;
+    for (let i = 0; i < providerServices.length; i += CHUNK_SIZE) {
+      const chunk = providerServices.slice(i, i + CHUNK_SIZE);
+
+      for (const ps of chunk) {
+        const providerSvcId = String(ps.service);
+        const catName = ps.category || 'other';
+        const category = categoryMap.get(String(catName).toLowerCase());
+
+        const rawProviderRate = parseFloat(ps.rate) || 0;
+        const providerRate = Math.round(rawProviderRate * usdToInr * 10000) / 10000;
+        const calculatedOurRate = Math.round(providerRate * parsedMarkup * 100) / 100;
+
+        const minQty = parseInt(ps.min, 10) || 1;
+        const maxQty = parseInt(ps.max, 10) || 10000;
+        const desc = ps.type || '';
+
+        const existing = existingMap.get(providerSvcId);
+
+        if (existing) {
+          const prevProviderRate = parseFloat(existing.provider_rate_per_1000) || 0;
+          const prevSellRate = parseFloat(existing.rate_per_1000) || 0;
+          const nextSellRate =
+            providerRate > prevProviderRate
+              ? Math.max(prevSellRate, calculatedOurRate)
+              : prevSellRate;
+
+          await client.query(
+            `UPDATE services
+             SET name = $1,
+                 description = $2,
+                 rate_per_1000 = $3,
+                 provider_rate_per_1000 = $4,
+                 min_quantity = $5,
+                 max_quantity = $6,
+                 category_id = $7
+             WHERE id = $8`,
+            [ps.name, desc, nextSellRate, providerRate, minQty, maxQty, category.id, existing.id]
+          );
+          updated += 1;
+        } else {
+          const insSvc = await client.query(
+            `INSERT INTO services
+             (category_id, provider_service_id, name, description, rate_per_1000, provider_rate_per_1000, min_quantity, max_quantity, status)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'disabled')
+             RETURNING id`,
+            [category.id, providerSvcId, ps.name, desc, calculatedOurRate, providerRate, minQty, maxQty]
+          );
+          existingMap.set(providerSvcId, {
+            id: insSvc.rows[0].id,
+            provider_service_id: providerSvcId,
+            rate_per_1000: calculatedOurRate,
+            provider_rate_per_1000: providerRate,
+          });
+          inserted += 1;
+        }
+      }
+    }
+
+    await client.query('COMMIT');
+    return { inserted, updated };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+};
 module.exports = {
   listActiveWithCategory,
   listAllWithCategory,
@@ -206,4 +322,5 @@ module.exports = {
   update,
   findByProviderServiceId,
   upsertFromProvider,
+  upsertBatchFromProvider,
 };

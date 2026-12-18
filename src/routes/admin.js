@@ -77,16 +77,13 @@ router.post('/services/sync', async (req, res) => {
   try {
     const list = await providerApi.getServices();
     const markup = parseFloat(await settingsModel.get('default_markup', '1.4')) || 1.4;
-    let inserted = 0;
-    let updated = 0;
-    for (const svc of Array.isArray(list) ? list : []) {
-      const result = await servicesModel.upsertFromProvider(svc, markup);
-      if (result.inserted) inserted += 1;
-      if (result.updated) updated += 1;
-    }
+    const servicesList = Array.isArray(list) ? list : [];
+
+    const result = await servicesModel.upsertBatchFromProvider(servicesList, markup);
+
     req.session.flash = {
       type: 'success',
-      message: `Synced from provider: ${inserted} new service(s) added (disabled by default), ${updated} updated.`,
+      message: `Synced from provider: ${result.inserted} new service(s) added (disabled by default), ${result.updated} updated.`,
     };
   } catch (err) {
     req.session.flash = { type: 'error', message: `Sync failed: ${err.message}` };
